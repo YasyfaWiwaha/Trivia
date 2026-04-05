@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Trivia.API/Trivia.API.csproj" />
+  <Project Path="Trivia.Blazor/Trivia.Blazor.csproj" />
+</Solution>

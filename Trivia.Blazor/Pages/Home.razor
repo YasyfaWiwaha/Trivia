@@ -1,0 +1,136 @@
+﻿@page "/"
+@inject QuizService QuizService
+
+<div class="quiz-container">
+
+    @if (_loading)
+    {
+        <p>Loading question...</p>
+    }
+    else if (_currentQuestion is null)
+    {
+        <p>No questions available.</p>
+    }
+    else if (_quizComplete)
+    {
+        <div class="quiz-complete">
+            <h2>Quiz Complete! 🎉</h2>
+            <p>You scored <strong>@_score</strong> out of <strong>@_totalAnswered</strong></p>
+            <button class="btn-next" @onclick="RestartQuiz">Play Again</button>
+        </div>
+    }
+    else
+    {
+        <div class="question-card">
+            <span class="category-badge">@_currentQuestion.Category</span>
+            <h2>@_currentQuestion.Text</h2>
+
+            <div class="options-grid">
+                @for (int i = 0; i < _currentQuestion.Options.Length; i++)
+                {
+                    var index = i;
+                    var option = _currentQuestion.Options[i];
+                    var btnClass = GetButtonClass(index);
+
+                    <button class="btn-option @btnClass"
+                            disabled="@_answered"
+                            @onclick="() => SubmitAnswer(index)">
+                        @option
+                    </button>
+                }
+            </div>
+
+            @if (_answered)
+            {
+                <div class="feedback @(_answerResponse!.IsCorrect ? "correct" : "incorrect")">
+                    @if (_answerResponse.IsCorrect)
+                    {
+                        <p>✅ Correct!</p>
+                    }
+                    else
+                    {
+                        <p>❌ Wrong! The correct answer was <strong>@_answerResponse.CorrectAnswer</strong></p>
+                    }
+                </div>
+
+                <div class="score">
+                    Score: @_score / @_totalAnswered
+                </div>
+
+                <button class="btn-next" @onclick="LoadNextQuestion">Next Question</button>
+            }
+        </div>
+    }
+
+</div>
+
+@code {
+    private QuestionDTO? _currentQuestion;
+    private AnswerResponse? _answerResponse;
+    private bool _loading = true;
+    private bool _answered = false;
+    private int _score = 0;
+    private int _totalAnswered = 0;
+    private bool _quizComplete = false;
+    private List<int> _askedIds = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadNextQuestion();
+    }
+
+    private async Task LoadNextQuestion()
+    {
+        _loading = true;
+        _answered = false;
+        _answerResponse = null;
+
+        _currentQuestion = await QuizService.GetQuestionAsync();
+
+        if (_currentQuestion is null)
+        {
+            _quizComplete = true;
+        }
+        else
+        {
+            _askedIds.Add(_currentQuestion.Id);
+        }
+
+        _loading = false;
+    }
+
+    private async Task SubmitAnswer(int selectedIndex)
+    {
+        if (_currentQuestion is null || _answered) return;
+
+        _answered = true;
+        _totalAnswered++;
+
+        _answerResponse = await QuizService.SubmitAnswerAsync(
+            _currentQuestion.Id,
+            selectedIndex
+        );
+
+        if (_answerResponse?.IsCorrect == true)
+            _score++;
+    }
+
+    private string GetButtonClass(int index)
+    {
+        if (!_answered) return string.Empty;
+
+        if (_answerResponse?.CorrectAnswer == _currentQuestion?.Options[index])
+            return "correct";
+
+        return "incorrect";
+    }
+
+    private async Task RestartQuiz()
+    {
+        _score = 0;
+        _totalAnswered = 0;
+        _quizComplete = false;
+        _askedIds = [];
+        await LoadNextQuestion();
+    }
+}
